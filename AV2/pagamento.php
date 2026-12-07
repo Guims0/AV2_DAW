@@ -50,7 +50,9 @@
         $valor = $a["valor"];
         $stmt = $conn->prepare("INSERT INTO Pagamento (id_agendamento, valor, cartao_final) VALUES (?,?,?)");
         $stmt->bind_param("ids", $id, $valor, $final);
-        $stmt->execute();
+        if (!$stmt->execute()) {
+            responde(false, null, "Esse agendamento ja foi pago");
+        }
         responde(true, "Pagamento de R$ " . number_format($valor, 2, ",", ".") . " aprovado");
     }
 

@@ -6,8 +6,14 @@
         $nome  = trim($_POST["nome"]);
         $email = trim($_POST["email"]);
         $senha = $_POST["senha"];
-        if ($nome == "" || $email == "" || strlen($senha) < 4) {
-            responde(false, null, "Preencha nome, email e senha (minimo 4 caracteres)");
+        if ($nome == "" || strlen($nome) > 100) {
+            responde(false, null, "Informe seu nome");
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+            responde(false, null, "Email invalido");
+        }
+        if (strlen($senha) < 6) {
+            responde(false, null, "A senha precisa ter no minimo 6 caracteres");
         }
         $hash = password_hash($senha, PASSWORD_DEFAULT);
         $stmt = $conn->prepare("INSERT INTO Cliente (nome, email, senha) VALUES (?, ?, ?)");
@@ -26,6 +32,7 @@
         $stmt->execute();
         $linha = $stmt->get_result()->fetch_assoc();
         if ($linha && password_verify($senha, $linha["senha"])) {
+            session_regenerate_id(true);
             $_SESSION["id"] = $linha["id"];
             $_SESSION["nome"] = $linha["nome"];
             $_SESSION["tipo"] = $linha["tipo"];

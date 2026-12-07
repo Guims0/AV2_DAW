@@ -14,7 +14,7 @@
                     retorno(JSON.parse(this.responseText));
                 } else if (this.readyState == 4) {
                     console.log("Requisicao falhou: " + this.status);
-                    document.getElementById("msg").innerHTML = "Erro de comunicacao com o servidor";
+                    document.getElementById("msg").textContent = "Erro de comunicacao com o servidor";
                 }
             }
             xmlhttp.open("POST", url);
@@ -29,7 +29,7 @@
                 if (r.ok) {
                     window.location = "index.html";
                 } else {
-                    document.getElementById("msg").innerHTML = r.erro;
+                    document.getElementById("msg").textContent = r.erro;
                 }
             });
         }
@@ -40,7 +40,7 @@
             dados.append("email", document.getElementById("c_email").value);
             dados.append("senha", document.getElementById("c_senha").value);
             chamar("usuario.php?acao=cadastro", dados, function(r) {
-                document.getElementById("msg").innerHTML = r.ok ? r.dados : r.erro;
+                document.getElementById("msg").textContent = r.ok ? r.dados : r.erro;
             });
         }
     </script>
@@ -50,7 +50,7 @@
     <h3>Entrar</h3>
     <form onsubmit="return false;">
         Email: <input type="text" id="email"><br>
-        Senha: <input type="password" id="senha"><br>
+        Senha: <input type="password" id="senha" onkeydown="if (event.key == 'Enter') Login()"><br>
         <input type="button" value="Entrar" onclick="Login()">
     </form>
 
@@ -58,7 +58,7 @@
     <form onsubmit="return false;">
         Nome: <input type="text" id="c_nome"><br>
         Email: <input type="text" id="c_email"><br>
-        Senha: <input type="password" id="c_senha"><br>
+        Senha: <input type="password" id="c_senha" placeholder="minimo 6 caracteres" onkeydown="if (event.key == 'Enter') Cadastrar()"><br>
         <input type="button" value="Cadastrar" onclick="Cadastrar()">
     </form>
     <br>

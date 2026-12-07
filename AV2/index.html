@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-br">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,7 +13,7 @@
 
         function pegar(url, retorno) {
             let xmlhttp = new XMLHttpRequest();
-            xmlhttp.onreadystatechange = function() {
+            xmlhttp.onreadystatechange = function () {
                 if (this.readyState == 4 && this.status == 200) {
                     console.log("Chegou a resposta OK: " + this.responseText);
                     let r = JSON.parse(this.responseText);
@@ -28,10 +29,12 @@
 
         function enviar(url, dados, retorno) {
             let xmlhttp = new XMLHttpRequest();
-            xmlhttp.onreadystatechange = function() {
+            xmlhttp.onreadystatechange = function () {
                 if (this.readyState == 4 && this.status == 200) {
                     console.log("Chegou a resposta OK: " + this.responseText);
-                    retorno(JSON.parse(this.responseText));
+                    let r = JSON.parse(this.responseText);
+                    if (!r.ok && r.erro == "Voce precisa fazer login") { window.location = "login.html"; return; }
+                    retorno(r);
                 } else if (this.readyState == 4) {
                     console.log("Requisicao falhou: " + this.status);
                 }
@@ -41,21 +44,33 @@
         }
 
         function mostra(r) {
-            document.getElementById("msg").innerHTML = r.ok ? r.dados : r.erro;
+            document.getElementById("msg").textContent = r.ok ? r.dados : r.erro;
+        }
+
+        function esc(texto) {
+            let d = document.createElement("div");
+            d.textContent = texto;
+            return d.innerHTML;
+        }
+
+        function hoje() {
+            let d = new Date();
+            return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
         }
 
         function sim(v) { return v == 1 ? "Sim" : "Nao"; }
 
         function Iniciar() {
-            pegar("usuario.php?acao=sessao", function(r) {
+            pegar("usuario.php?acao=sessao", function (r) {
                 if (!r.ok) { window.location = "login.html"; return; }
                 usuario = r.dados;
-                document.getElementById("quem").innerHTML = usuario.nome + " (" + usuario.tipo + ")";
+                document.getElementById("quem").textContent = usuario.nome + " (" + usuario.tipo + ")";
                 if (usuario.tipo == "admin") {
                     document.getElementById("areaAdmin").style.display = "block";
                     CarregaQuartos();
                 }
-                document.getElementById("inicio").value = new Date().toISOString().slice(0, 10);
+                document.getElementById("inicio").value = hoje();
+                document.getElementById("inicio").min = hoje();
                 BuscaCamas();
                 ListaAgendamentos();
                 ListaPagamentos();
@@ -63,28 +78,28 @@
         }
 
         function Sair() {
-            pegar("usuario.php?acao=logout", function(r) { window.location = "login.html"; });
+            pegar("usuario.php?acao=logout", function (r) { window.location = "login.html"; });
         }
 
         function BuscaCamas() {
             let url = "cama.php?acao=listar&inicio=" + document.getElementById("inicio").value +
-                      "&dias=" + document.getElementById("dias").value +
-                      "&banheiro=" + document.getElementById("banheiro").value;
-            pegar(url, function(r) {
+                "&dias=" + document.getElementById("dias").value +
+                "&banheiro=" + document.getElementById("banheiro").value;
+            pegar(url, function (r) {
                 listaCamas = r.dados;
                 let h = "<tr><th></th><th>ID</th><th>Quarto</th><th>Banheiro</th><th>Tipo</th><th>Posicao</th>" +
-                        "<th>Sol manha</th><th>Janela</th><th>Porta</th><th>Diaria</th><th>Status</th>" +
-                        (usuario.tipo == "admin" ? "<th>Admin</th>" : "") + "</tr>";
+                    "<th>Sol manha</th><th>Janela</th><th>Porta</th><th>Diaria</th><th>Status</th>" +
+                    (usuario.tipo == "admin" ? "<th>Admin</th>" : "") + "</tr>";
                 for (let i = 0; i < r.dados.length; i++) {
                     let c = r.dados[i];
                     h += "<tr><td>" + (c.status == "livre" ? "<input type='checkbox' class='chkCama' value='" + c.id + "'>" : "") + "</td>" +
-                         "<td>" + c.id + "</td><td>" + c.quarto + "</td><td>" + sim(c.tem_banheiro) + "</td>" +
-                         "<td>" + c.tipo + "</td><td>" + c.posicao + "</td><td>" + sim(c.sol_manha) + "</td>" +
-                         "<td>" + sim(c.perto_janela) + "</td><td>" + sim(c.perto_porta) + "</td>" +
-                         "<td>R$ " + c.preco_diaria + "</td><td class='" + c.status + "'>" + c.status + "</td>";
+                        "<td>" + c.id + "</td><td>" + esc(c.quarto) + "</td><td>" + sim(c.tem_banheiro) + "</td>" +
+                        "<td>" + c.tipo + "</td><td>" + c.posicao + "</td><td>" + sim(c.sol_manha) + "</td>" +
+                        "<td>" + sim(c.perto_janela) + "</td><td>" + sim(c.perto_porta) + "</td>" +
+                        "<td>R$ " + c.preco_diaria + "</td><td class='" + c.status + "'>" + c.status + "</td>";
                     if (usuario.tipo == "admin") {
                         h += "<td><button onclick='EditaCama(" + i + ")'>Editar</button> " +
-                             "<button onclick='ExcluiCama(" + c.id + ")'>Excluir</button></td>";
+                            "<button onclick='ExcluiCama(" + c.id + ")'>Excluir</button></td>";
                     }
                     h += "</tr>";
                 }
@@ -102,7 +117,7 @@
             dados.append("id_camas", ids.join(","));
             dados.append("data_inicio", document.getElementById("inicio").value);
             dados.append("dias", document.getElementById("dias").value);
-            enviar("agendamento.php?acao=criar", dados, function(r) {
+            enviar("agendamento.php?acao=criar", dados, function (r) {
                 mostra(r);
                 BuscaCamas();
                 ListaAgendamentos();
@@ -110,18 +125,18 @@
         }
 
         function ListaAgendamentos() {
-            pegar("agendamento.php?acao=listar", function(r) {
+            pegar("agendamento.php?acao=listar", function (r) {
                 let h = "<tr><th>ID</th><th>Cliente</th><th>Quarto</th><th>Cama</th><th>Inicio (12h)</th><th>Fim (12h)</th>" +
-                        "<th>Dias</th><th>Valor</th><th>Status</th><th>Pagamento</th><th>Acoes</th></tr>";
+                    "<th>Dias</th><th>Valor</th><th>Status</th><th>Pagamento</th><th>Acoes</th></tr>";
                 for (let i = 0; i < r.dados.length; i++) {
                     let a = r.dados[i];
                     let pag = a.status_pagamento ? a.status_pagamento : "pendente";
-                    h += "<tr><td>" + a.id + "</td><td>" + a.cliente + "</td><td>" + a.quarto + "</td><td>" + a.id_cama +
-                         " (" + a.tipo + ")</td><td>" + a.data_inicio + "</td><td>" + a.data_fim + "</td><td>" + a.dias +
-                         "</td><td>R$ " + a.valor + "</td><td>" + a.status + "</td><td>" + pag + "</td><td>";
+                    h += "<tr><td>" + a.id + "</td><td>" + esc(a.cliente) + "</td><td>" + esc(a.quarto) + "</td><td>" + a.id_cama +
+                        " (" + a.tipo + ")</td><td>" + a.data_inicio + "</td><td>" + a.data_fim + "</td><td>" + a.dias +
+                        "</td><td>R$ " + a.valor + "</td><td>" + a.status + "</td><td>" + pag + "</td><td>";
                     if (a.status == "ativo") {
                         if (!a.id_pagamento && a.id_cliente == usuario.id) h += "<button onclick='AbrePagamento(" + a.id + "," + a.valor + ")'>Pagar</button> ";
-                        if (!a.id_pagamento) h += "<button onclick='EditaAgendamento(" + a.id + ")'>Alterar</button> ";
+                        if (!a.id_pagamento || usuario.tipo == "admin") h += "<button onclick='EditaAgendamento(" + a.id + ")'>Alterar</button> ";
                         h += "<button onclick='Cancela(" + a.id + ")'>Cancelar</button>";
                     }
                     h += "</td></tr>";
@@ -139,14 +154,14 @@
             dados.append("id", id);
             dados.append("data_inicio", inicio);
             dados.append("dias", dias);
-            enviar("agendamento.php?acao=editar", dados, function(r) { mostra(r); ListaAgendamentos(); BuscaCamas(); });
+            enviar("agendamento.php?acao=editar", dados, function (r) { mostra(r); ListaAgendamentos(); BuscaCamas(); });
         }
 
         function Cancela(id) {
             if (!confirm("Cancelar a reserva " + id + "?")) return;
             let dados = new FormData();
             dados.append("id", id);
-            enviar("agendamento.php?acao=cancelar", dados, function(r) {
+            enviar("agendamento.php?acao=cancelar", dados, function (r) {
                 mostra(r); ListaAgendamentos(); ListaPagamentos(); BuscaCamas();
             });
         }
@@ -163,7 +178,7 @@
             dados.append("numero", document.getElementById("p_numero").value);
             dados.append("validade", document.getElementById("p_validade").value);
             dados.append("cvv", document.getElementById("p_cvv").value);
-            enviar("pagamento.php?acao=criar", dados, function(r) {
+            enviar("pagamento.php?acao=criar", dados, function (r) {
                 mostra(r);
                 if (r.ok) {
                     document.getElementById("areaPag").style.display = "none";
@@ -175,29 +190,29 @@
         }
 
         function ListaPagamentos() {
-            pegar("pagamento.php?acao=listar", function(r) {
+            pegar("pagamento.php?acao=listar", function (r) {
                 let h = "<tr><th>ID</th><th>Reserva</th><th>Valor</th><th>Cartao</th><th>Status</th><th>Data</th></tr>";
                 for (let i = 0; i < r.dados.length; i++) {
                     let p = r.dados[i];
                     h += "<tr><td>" + p.id + "</td><td>" + p.id_agendamento + "</td><td>R$ " + p.valor + "</td><td>**** " +
-                         p.cartao_final + "</td><td>" + p.status + "</td><td>" + p.data_pagamento + "</td></tr>";
+                        p.cartao_final + "</td><td>" + p.status + "</td><td>" + p.data_pagamento + "</td></tr>";
                 }
                 document.getElementById("tabPag").innerHTML = h;
             });
         }
 
         function CarregaQuartos() {
-            pegar("quarto.php?acao=listar", function(r) {
+            pegar("quarto.php?acao=listar", function (r) {
                 listaQuartos = r.dados;
                 let op = "";
                 let h = "<tr><th>ID</th><th>Nome</th><th>Vagas</th><th>Camas cadastradas</th><th>Banheiro</th><th>Acoes</th></tr>";
                 for (let i = 0; i < r.dados.length; i++) {
                     let q = r.dados[i];
-                    op += "<option value='" + q.id + "'>" + q.nome + "</option>";
-                    h += "<tr><td>" + q.id + "</td><td>" + q.nome + "</td><td>" + q.qtd_camas + "</td><td>" +
-                         q.camas_cadastradas + "</td><td>" + sim(q.tem_banheiro) + "</td>" +
-                         "<td><button onclick='EditaQuarto(" + i + ")'>Editar</button> " +
-                         "<button onclick='ExcluiQuarto(" + q.id + ")'>Excluir</button></td></tr>";
+                    op += "<option value='" + q.id + "'>" + esc(q.nome) + "</option>";
+                    h += "<tr><td>" + q.id + "</td><td>" + esc(q.nome) + "</td><td>" + q.qtd_camas + "</td><td>" +
+                        q.camas_cadastradas + "</td><td>" + sim(q.tem_banheiro) + "</td>" +
+                        "<td><button onclick='EditaQuarto(" + i + ")'>Editar</button> " +
+                        "<button onclick='ExcluiQuarto(" + q.id + ")'>Excluir</button></td></tr>";
                 }
                 document.getElementById("f_quarto").innerHTML = op;
                 document.getElementById("tabQuartos").innerHTML = h;
@@ -229,7 +244,7 @@
             dados.append("nome", document.getElementById("q_nome").value);
             dados.append("qtd_camas", document.getElementById("q_qtd").value);
             dados.append("tem_banheiro", document.getElementById("q_banheiro").checked ? 1 : 0);
-            enviar("quarto.php?acao=" + (id == "" ? "criar" : "editar"), dados, function(r) {
+            enviar("quarto.php?acao=" + (id == "" ? "criar" : "editar"), dados, function (r) {
                 mostra(r);
                 if (r.ok) { LimpaQuarto(); CarregaQuartos(); BuscaCamas(); }
             });
@@ -239,7 +254,7 @@
             if (!confirm("Excluir o quarto " + id + "?")) return;
             let dados = new FormData();
             dados.append("id", id);
-            enviar("quarto.php?acao=excluir", dados, function(r) {
+            enviar("quarto.php?acao=excluir", dados, function (r) {
                 mostra(r);
                 if (r.ok) { LimpaQuarto(); CarregaQuartos(); }
             });
@@ -281,7 +296,7 @@
             dados.append("perto_janela", document.getElementById("f_janela").checked ? 1 : 0);
             dados.append("perto_porta", document.getElementById("f_porta").checked ? 1 : 0);
             dados.append("preco_diaria", document.getElementById("f_preco").value);
-            enviar("cama.php?acao=" + (id == "" ? "criar" : "editar"), dados, function(r) {
+            enviar("cama.php?acao=" + (id == "" ? "criar" : "editar"), dados, function (r) {
                 mostra(r);
                 if (r.ok) { LimpaCama(); BuscaCamas(); CarregaQuartos(); }
             });
@@ -291,13 +306,14 @@
             if (!confirm("Excluir a cama " + id + "?")) return;
             let dados = new FormData();
             dados.append("id", id);
-            enviar("cama.php?acao=excluir", dados, function(r) {
+            enviar("cama.php?acao=excluir", dados, function (r) {
                 mostra(r);
                 if (r.ok) { BuscaCamas(); ListaAgendamentos(); ListaPagamentos(); CarregaQuartos(); }
             });
         }
     </script>
 </head>
+
 <body onload="Iniciar()">
     <h2>Albergue do Sr. Almeida</h2>
     <p>Ola, <b id="quem"></b> <input type="button" value="Sair" onclick="Sair()"></p>
@@ -306,7 +322,7 @@
     <h3>1. Buscar camas disponiveis</h3>
     <form onsubmit="return false;">
         A partir de: <input type="date" id="inicio">
-        Dias: <input type="number" id="dias" value="1" min="1" style="width:60px">
+        Dias: <input type="number" id="dias" value="1" min="1" max="365" style="width:60px">
         Banheiro:
         <select id="banheiro">
             <option value="">Tanto faz</option>
@@ -320,7 +336,7 @@
     <table id="tabCamas"></table>
 
     <h3>2. Reservas</h3>
-    <p><small>Cancelamento e alteracao so ate 3 dias antes do inicio.</small></p>
+    <p><small>Cancelamento e alteracao so ate 3 dias antes do inicio (o administrador pode a qualquer momento).</small></p>
     <table id="tabAgend"></table>
 
     <div id="areaPag" style="display:none; border:1px solid #999; padding:10px; margin-bottom:15px;">
@@ -357,8 +373,15 @@
             <b id="f_titulo">Nova cama</b><br>
             <input type="hidden" id="f_id">
             Quarto: <select id="f_quarto"></select>
-            Tipo: <select id="f_tipo"><option>beliche</option><option selected>normal</option></select>
-            Posicao: <select id="f_posicao"><option>cima</option><option>baixo</option><option selected>nenhuma</option></select><br>
+            Tipo: <select id="f_tipo">
+                <option>beliche</option>
+                <option selected>normal</option>
+            </select>
+            Posicao: <select id="f_posicao">
+                <option>cima</option>
+                <option>baixo</option>
+                <option selected>nenhuma</option>
+            </select><br>
             <label><input type="checkbox" id="f_sol"> Sol da manha</label>
             <label><input type="checkbox" id="f_janela"> Perto da janela</label>
             <label><input type="checkbox" id="f_porta"> Perto da porta</label>
@@ -368,4 +391,5 @@
         </form>
     </div>
 </body>
+
 </html>

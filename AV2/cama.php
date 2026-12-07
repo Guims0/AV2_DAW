@@ -4,8 +4,8 @@
     $acao = isset($_REQUEST["acao"]) ? $_REQUEST["acao"] : "";
 
     if ($acao == "listar") {
-        $inicio = (isset($_GET["inicio"]) && $_GET["inicio"] != "") ? $_GET["inicio"] : date("Y-m-d");
-        $dias   = (isset($_GET["dias"]) && (int)$_GET["dias"] > 0) ? (int)$_GET["dias"] : 1;
+        $inicio = (isset($_GET["inicio"]) && dataValida($_GET["inicio"])) ? $_GET["inicio"] : date("Y-m-d");
+        $dias   = (isset($_GET["dias"]) && (int)$_GET["dias"] > 0) ? min((int)$_GET["dias"], 365) : 1;
         $fim    = date("Y-m-d", strtotime($inicio . " +$dias days"));
 
         $sql = "SELECT c.id, c.id_quarto, q.nome AS quarto, q.tem_banheiro, c.tipo, c.posicao,
