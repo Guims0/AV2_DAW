@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Albergue</title>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        let usuario = null;
+        let listaCamas = [];
+        let listaQuartos = [];
+
+        function pegar(url, retorno) {
+            let xmlhttp = new XMLHttpRequest();
+            xmlhttp.onreadystatechange = function() {
+                if (this.readyState == 4 && this.status == 200) {
+                    console.log("Chegou a resposta OK: " + this.responseText);
+                    let r = JSON.parse(this.responseText);
+                    if (!r.ok && r.erro == "Voce precisa fazer login") { window.location = "login.html"; return; }
+                    retorno(r);
+                } else if (this.readyState == 4) {
+                    console.log("Requisicao falhou: " + this.status);
+                }
+            }
+            xmlhttp.open("GET", url);
+            xmlhttp.send();
+        }
+
+        function enviar(url, dados, retorno) {
+            let xmlhttp = new XMLHttpRequest();
+            xmlhttp.onreadystatechange = function() {
+                if (this.readyState == 4 && this.status == 200) {
+                    console.log("Chegou a resposta OK: " + this.responseText);
+                    retorno(JSON.parse(this.responseText));
+                } else if (this.readyState == 4) {
+                    console.log("Requisicao falhou: " + this.status);
+                }
+            }
+            xmlhttp.open("POST", url);
+            xmlhttp.send(dados);
+        }
+
+        function mostra(r) {
+            document.getElementById("msg").innerHTML = r.ok ? r.dados : r.erro;
+        }
+
+        function sim(v) { return v == 1 ? "Sim" : "Nao"; }
+
+        function Iniciar() {
+            pegar("usuario.php?acao=sessao", function(r) {
+                if (!r.ok) { window.location = "login.html"; return; }
+                usuario = r.dados;
+                document.getElementById("quem").innerHTML = usuario.nome + " (" + usuario.tipo + ")";
+                if (usuario.tipo == "admin") {
+                    document.getElementById("areaAdmin").style.display = "block";
+                    CarregaQuartos();
+                }
+                document.getElementById("inicio").value = new Date().toISOString().slice(0, 10);
+                BuscaCamas();
+                ListaAgendamentos();
+                ListaPagamentos();
+            });
+        }
+
+        function Sair() {
+            pegar("usuario.php?acao=logout", function(r) { window.location = "login.html"; });
+        }
+
+        function BuscaCamas() {
+            let url = "cama.php?acao=listar&inicio=" + document.getElementById("inicio").value +
+                      "&dias=" + document.getElementById("dias").value +
+                      "&banheiro=" + document.getElementById("banheiro").value;
+            pegar(url, function(r) {
+                listaCamas = r.dados;
+                let h = "<tr><th></th><th>ID</th><th>Quarto</th><th>Banheiro</th><th>Tipo</th><th>Posicao</th>" +
+                        "<th>Sol manha</th><th>Janela</th><th>Porta</th><th>Diaria</th><th>Status</th>" +
+                        (usuario.tipo == "admin" ? "<th>Admin</th>" : "") + "</tr>";
+                for (let i = 0; i < r.dados.length; i++) {
+                    let c = r.dados[i];
+                    h += "<tr><td>" + (c.status == "livre" ? "<input type='checkbox' class='chkCama' value='" + c.id + "'>" : "") + "</td>" +
+                         "<td>" + c.id + "</td><td>" + c.quarto + "</td><td>" + sim(c.tem_banheiro) + "</td>" +
+                         "<td>" + c.tipo + "</td><td>" + c.posicao + "</td><td>" + sim(c.sol_manha) + "</td>" +
+                         "<td>" + sim(c.perto_janela) + "</td><td>" + sim(c.perto_porta) + "</td>" +
+                         "<td>R$ " + c.preco_diaria + "</td><td class='" + c.status + "'>" + c.status + "</td>";
+                    if (usuario.tipo == "admin") {
+                        h += "<td><button onclick='EditaCama(" + i + ")'>Editar</button> " +
+                             "<button onclick='ExcluiCama(" + c.id + ")'>Excluir</button></td>";
+                    }
+                    h += "</tr>";
+                }
+                document.getElementById("tabCamas").innerHTML = h;
+            });
+        }
+
+        function Reservar() {
+            let marcadas = document.getElementsByClassName("chkCama");
+            let ids = [];
+            for (let i = 0; i < marcadas.length; i++) {
+                if (marcadas[i].checked) ids.push(marcadas[i].value);
+            }
+            let dados = new FormData();
+            dados.append("id_camas", ids.join(","));
+            dados.append("data_inicio", document.getElementById("inicio").value);
+            dados.append("dias", document.getElementById("dias").value);
+            enviar("agendamento.php?acao=criar", dados, function(r) {
+                mostra(r);
+                BuscaCamas();
+                ListaAgendamentos();
+            });
+        }
+
+        function ListaAgendamentos() {
+            pegar("agendamento.php?acao=listar", function(r) {
+                let h = "<tr><th>ID</th><th>Cliente</th><th>Quarto</th><th>Cama</th><th>Inicio (12h)</th><th>Fim (12h)</th>" +
+                        "<th>Dias</th><th>Valor</th><th>Status</th><th>Pagamento</th><th>Acoes</th></tr>";
+                for (let i = 0; i < r.dados.length; i++) {
+                    let a = r.dados[i];
+                    let pag = a.status_pagamento ? a.status_pagamento : "pendente";
+                    h += "<tr><td>" + a.id + "</td><td>" + a.cliente + "</td><td>" + a.quarto + "</td><td>" + a.id_cama +
+                         " (" + a.tipo + ")</td><td>" + a.data_inicio + "</td><td>" + a.data_fim + "</td><td>" + a.dias +
+                         "</td><td>R$ " + a.valor + "</td><td>" + a.status + "</td><td>" + pag + "</td><td>";
+                    if (a.status == "ativo") {
+                        if (!a.id_pagamento && a.id_cliente == usuario.id) h += "<button onclick='AbrePagamento(" + a.id + "," + a.valor + ")'>Pagar</button> ";
+                        if (!a.id_pagamento) h += "<button onclick='EditaAgendamento(" + a.id + ")'>Alterar</button> ";
+                        h += "<button onclick='Cancela(" + a.id + ")'>Cancelar</button>";
+                    }
+                    h += "</td></tr>";
+                }
+                document.getElementById("tabAgend").innerHTML = h;
+            });
+        }
+
+        function EditaAgendamento(id) {
+            let inicio = prompt("Nova data de inicio (AAAA-MM-DD):");
+            if (!inicio) return;
+            let dias = prompt("Quantos dias?");
+            if (!dias) return;
+            let dados = new FormData();
+            dados.append("id", id);
+            dados.append("data_inicio", inicio);
+            dados.append("dias", dias);
+            enviar("agendamento.php?acao=editar", dados, function(r) { mostra(r); ListaAgendamentos(); BuscaCamas(); });
+        }
+
+        function Cancela(id) {
+            if (!confirm("Cancelar a reserva " + id + "?")) return;
+            let dados = new FormData();
+            dados.append("id", id);
+            enviar("agendamento.php?acao=cancelar", dados, function(r) {
+                mostra(r); ListaAgendamentos(); ListaPagamentos(); BuscaCamas();
+            });
+        }
+
+        function AbrePagamento(id, valor) {
+            document.getElementById("p_id").value = id;
+            document.getElementById("p_valor").innerHTML = "Reserva " + id + " - Total R$ " + valor;
+            document.getElementById("areaPag").style.display = "block";
+        }
+
+        function Pagar() {
+            let dados = new FormData();
+            dados.append("id_agendamento", document.getElementById("p_id").value);
+            dados.append("numero", document.getElementById("p_numero").value);
+            dados.append("validade", document.getElementById("p_validade").value);
+            dados.append("cvv", document.getElementById("p_cvv").value);
+            enviar("pagamento.php?acao=criar", dados, function(r) {
+                mostra(r);
+                if (r.ok) {
+                    document.getElementById("areaPag").style.display = "none";
+                    document.getElementById("p_numero").value = "";
+                    document.getElementById("p_cvv").value = "";
+                    ListaAgendamentos(); ListaPagamentos();
+                }
+            });
+        }
+
+        function ListaPagamentos() {
+            pegar("pagamento.php?acao=listar", function(r) {
+                let h = "<tr><th>ID</th><th>Reserva</th><th>Valor</th><th>Cartao</th><th>Status</th><th>Data</th></tr>";
+                for (let i = 0; i < r.dados.length; i++) {
+                    let p = r.dados[i];
+                    h += "<tr><td>" + p.id + "</td><td>" + p.id_agendamento + "</td><td>R$ " + p.valor + "</td><td>**** " +
+                         p.cartao_final + "</td><td>" + p.status + "</td><td>" + p.data_pagamento + "</td></tr>";
+                }
+                document.getElementById("tabPag").innerHTML = h;
+            });
+        }
+
+        function CarregaQuartos() {
+            pegar("quarto.php?acao=listar", function(r) {
+                listaQuartos = r.dados;
+                let op = "";
+                let h = "<tr><th>ID</th><th>Nome</th><th>Vagas</th><th>Camas cadastradas</th><th>Banheiro</th><th>Acoes</th></tr>";
+                for (let i = 0; i < r.dados.length; i++) {
+                    let q = r.dados[i];
+                    op += "<option value='" + q.id + "'>" + q.nome + "</option>";
+                    h += "<tr><td>" + q.id + "</td><td>" + q.nome + "</td><td>" + q.qtd_camas + "</td><td>" +
+                         q.camas_cadastradas + "</td><td>" + sim(q.tem_banheiro) + "</td>" +
+                         "<td><button onclick='EditaQuarto(" + i + ")'>Editar</button> " +
+                         "<button onclick='ExcluiQuarto(" + q.id + ")'>Excluir</button></td></tr>";
+                }
+                document.getElementById("f_quarto").innerHTML = op;
+                document.getElementById("tabQuartos").innerHTML = h;
+            });
+        }
+
+        function EditaQuarto(i) {
+            let q = listaQuartos[i];
+            document.getElementById("q_id").value = q.id;
+            document.getElementById("q_nome").value = q.nome;
+            document.getElementById("q_qtd").value = q.qtd_camas;
+            document.getElementById("q_banheiro").checked = q.tem_banheiro == 1;
+            document.getElementById("q_titulo").innerHTML = "Editando o quarto " + q.id;
+            document.getElementById("q_nome").focus();
+        }
+
+        function LimpaQuarto() {
+            document.getElementById("q_id").value = "";
+            document.getElementById("q_nome").value = "";
+            document.getElementById("q_qtd").value = "4";
+            document.getElementById("q_banheiro").checked = false;
+            document.getElementById("q_titulo").innerHTML = "Novo quarto";
+        }
+
+        function SalvaQuarto() {
+            let id = document.getElementById("q_id").value;
+            let dados = new FormData();
+            dados.append("id", id);
+            dados.append("nome", document.getElementById("q_nome").value);
+            dados.append("qtd_camas", document.getElementById("q_qtd").value);
+            dados.append("tem_banheiro", document.getElementById("q_banheiro").checked ? 1 : 0);
+            enviar("quarto.php?acao=" + (id == "" ? "criar" : "editar"), dados, function(r) {
+                mostra(r);
+                if (r.ok) { LimpaQuarto(); CarregaQuartos(); BuscaCamas(); }
+            });
+        }
+
+        function ExcluiQuarto(id) {
+            if (!confirm("Excluir o quarto " + id + "?")) return;
+            let dados = new FormData();
+            dados.append("id", id);
+            enviar("quarto.php?acao=excluir", dados, function(r) {
+                mostra(r);
+                if (r.ok) { LimpaQuarto(); CarregaQuartos(); }
+            });
+        }
+
+        function EditaCama(i) {
+            let c = listaCamas[i];
+            document.getElementById("f_id").value = c.id;
+            document.getElementById("f_quarto").value = c.id_quarto;
+            document.getElementById("f_tipo").value = c.tipo;
+            document.getElementById("f_posicao").value = c.posicao;
+            document.getElementById("f_sol").checked = c.sol_manha == 1;
+            document.getElementById("f_janela").checked = c.perto_janela == 1;
+            document.getElementById("f_porta").checked = c.perto_porta == 1;
+            document.getElementById("f_preco").value = c.preco_diaria;
+            document.getElementById("f_titulo").innerHTML = "Editando a cama " + c.id;
+            document.getElementById("areaAdmin").scrollIntoView();
+        }
+
+        function LimpaCama() {
+            document.getElementById("f_id").value = "";
+            document.getElementById("f_tipo").value = "normal";
+            document.getElementById("f_posicao").value = "nenhuma";
+            document.getElementById("f_sol").checked = false;
+            document.getElementById("f_janela").checked = false;
+            document.getElementById("f_porta").checked = false;
+            document.getElementById("f_preco").value = "50";
+            document.getElementById("f_titulo").innerHTML = "Nova cama";
+        }
+
+        function SalvaCama() {
+            let id = document.getElementById("f_id").value;
+            let dados = new FormData();
+            dados.append("id", id);
+            dados.append("id_quarto", document.getElementById("f_quarto").value);
+            dados.append("tipo", document.getElementById("f_tipo").value);
+            dados.append("posicao", document.getElementById("f_posicao").value);
+            dados.append("sol_manha", document.getElementById("f_sol").checked ? 1 : 0);
+            dados.append("perto_janela", document.getElementById("f_janela").checked ? 1 : 0);
+            dados.append("perto_porta", document.getElementById("f_porta").checked ? 1 : 0);
+            dados.append("preco_diaria", document.getElementById("f_preco").value);
+            enviar("cama.php?acao=" + (id == "" ? "criar" : "editar"), dados, function(r) {
+                mostra(r);
+                if (r.ok) { LimpaCama(); BuscaCamas(); CarregaQuartos(); }
+            });
+        }
+
+        function ExcluiCama(id) {
+            if (!confirm("Excluir a cama " + id + "?")) return;
+            let dados = new FormData();
+            dados.append("id", id);
+            enviar("cama.php?acao=excluir", dados, function(r) {
+                mostra(r);
+                if (r.ok) { BuscaCamas(); ListaAgendamentos(); ListaPagamentos(); CarregaQuartos(); }
+            });
+        }
+    </script>
+</head>
+<body onload="Iniciar()">
+    <h2>Albergue do Sr. Almeida</h2>
+    <p>Ola, <b id="quem"></b> <input type="button" value="Sair" onclick="Sair()"></p>
+    <p id="msg"></p>
+
+    <h3>1. Buscar camas disponiveis</h3>
+    <form onsubmit="return false;">
+        A partir de: <input type="date" id="inicio">
+        Dias: <input type="number" id="dias" value="1" min="1" style="width:60px">
+        Banheiro:
+        <select id="banheiro">
+            <option value="">Tanto faz</option>
+            <option value="1">Com banheiro</option>
+            <option value="0">Sem banheiro</option>
+        </select>
+        <input type="button" value="Buscar" onclick="BuscaCamas()">
+        <input type="button" value="Reservar camas marcadas" onclick="Reservar()">
+    </form>
+    <p><small>Diarias comecam e terminam ao meio-dia.</small></p>
+    <table id="tabCamas"></table>
+
+    <h3>2. Reservas</h3>
+    <p><small>Cancelamento e alteracao so ate 3 dias antes do inicio.</small></p>
+    <table id="tabAgend"></table>
+
+    <div id="areaPag" style="display:none; border:1px solid #999; padding:10px; margin-bottom:15px;">
+        <h3>Pagamento com cartao de credito</h3>
+        <b id="p_valor"></b>
+        <form onsubmit="return false;">
+            <input type="hidden" id="p_id">
+            Numero: <input type="text" id="p_numero" maxlength="19"><br>
+            Validade (MM/AA): <input type="text" id="p_validade" maxlength="5" style="width:60px">
+            CVV: <input type="text" id="p_cvv" maxlength="4" style="width:40px"><br>
+            <input type="button" value="Pagar" onclick="Pagar()">
+        </form>
+    </div>
+
+    <h3>3. Pagamentos</h3>
+    <table id="tabPag"></table>
+
+    <div id="areaAdmin" style="display:none">
+        <h3>Admin: quartos</h3>
+        <table id="tabQuartos"></table>
+        <form onsubmit="return false;">
+            <b id="q_titulo">Novo quarto</b><br>
+            <input type="hidden" id="q_id">
+            Nome: <input type="text" id="q_nome">
+            Vagas: <input type="number" id="q_qtd" value="4" min="1" style="width:60px">
+            <label><input type="checkbox" id="q_banheiro"> Tem banheiro</label>
+            <input type="button" value="Salvar quarto" onclick="SalvaQuarto()">
+            <input type="button" value="Limpar" onclick="LimpaQuarto()">
+        </form>
+
+        <h3>Admin: camas</h3>
+        <p><small>Para alterar ou excluir uma cama, use os botoes da tabela de camas, la em cima.</small></p>
+        <form onsubmit="return false;">
+            <b id="f_titulo">Nova cama</b><br>
+            <input type="hidden" id="f_id">
+            Quarto: <select id="f_quarto"></select>
+            Tipo: <select id="f_tipo"><option>beliche</option><option selected>normal</option></select>
+            Posicao: <select id="f_posicao"><option>cima</option><option>baixo</option><option selected>nenhuma</option></select><br>
+            <label><input type="checkbox" id="f_sol"> Sol da manha</label>
+            <label><input type="checkbox" id="f_janela"> Perto da janela</label>
+            <label><input type="checkbox" id="f_porta"> Perto da porta</label>
+            Diaria R$: <input type="text" id="f_preco" value="50" style="width:60px">
+            <input type="button" value="Salvar cama" onclick="SalvaCama()">
+            <input type="button" value="Limpar" onclick="LimpaCama()">
+        </form>
+    </div>
+</body>
+</html>

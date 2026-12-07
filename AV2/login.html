@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Albergue - Login</title>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        function chamar(url, dados, retorno) {
+            let xmlhttp = new XMLHttpRequest();
+            xmlhttp.onreadystatechange = function() {
+                if (this.readyState == 4 && this.status == 200) {
+                    console.log("Chegou a resposta OK: " + this.responseText);
+                    retorno(JSON.parse(this.responseText));
+                } else if (this.readyState == 4) {
+                    console.log("Requisicao falhou: " + this.status);
+                    document.getElementById("msg").innerHTML = "Erro de comunicacao com o servidor";
+                }
+            }
+            xmlhttp.open("POST", url);
+            xmlhttp.send(dados);
+        }
+
+        function Login() {
+            let dados = new FormData();
+            dados.append("email", document.getElementById("email").value);
+            dados.append("senha", document.getElementById("senha").value);
+            chamar("usuario.php?acao=login", dados, function(r) {
+                if (r.ok) {
+                    window.location = "index.html";
+                } else {
+                    document.getElementById("msg").innerHTML = r.erro;
+                }
+            });
+        }
+
+        function Cadastrar() {
+            let dados = new FormData();
+            dados.append("nome", document.getElementById("c_nome").value);
+            dados.append("email", document.getElementById("c_email").value);
+            dados.append("senha", document.getElementById("c_senha").value);
+            chamar("usuario.php?acao=cadastro", dados, function(r) {
+                document.getElementById("msg").innerHTML = r.ok ? r.dados : r.erro;
+            });
+        }
+    </script>
+</head>
+<body class="login">
+    <h2>Albergue do Sr. Almeida</h2>
+    <h3>Entrar</h3>
+    <form onsubmit="return false;">
+        Email: <input type="text" id="email"><br>
+        Senha: <input type="password" id="senha"><br>
+        <input type="button" value="Entrar" onclick="Login()">
+    </form>
+
+    <h3>Criar conta</h3>
+    <form onsubmit="return false;">
+        Nome: <input type="text" id="c_nome"><br>
+        Email: <input type="text" id="c_email"><br>
+        Senha: <input type="password" id="c_senha"><br>
+        <input type="button" value="Cadastrar" onclick="Cadastrar()">
+    </form>
+    <br>
+    <p id="msg"></p>
+</body>
+</html>

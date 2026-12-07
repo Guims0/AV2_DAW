@@ -1,0 +1,158 @@
+* { box-sizing: border-box; }
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f0f4f8;
+    color: #1f2937;
+    margin: 0;
+    padding: 20px;
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+h2 {
+    background: #1e3a5f;
+    color: #fff;
+    padding: 14px 20px;
+    border-radius: 8px;
+    margin-top: 0;
+}
+
+h3 {
+    color: #1e3a5f;
+    border-bottom: 2px solid #cbd5e1;
+    padding-bottom: 6px;
+    margin-top: 28px;
+}
+
+small { color: #64748b; }
+
+#msg {
+    position: sticky;
+    top: 10px;
+    z-index: 100;
+    box-shadow: 0 2px 6px rgba(0,0,0,.25);
+    background: #e0f2fe;
+    border-left: 4px solid #0284c7;
+    color: #075985;
+    padding: 10px 14px;
+    border-radius: 4px;
+    font-weight: bold;
+    min-height: 20px;
+}
+#msg:empty { display: none; }
+
+form {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 14px;
+    line-height: 2.2;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="date"],
+input[type="number"],
+select {
+    padding: 6px 8px;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+input:focus, select:focus {
+    outline: 2px solid #38bdf8;
+    border-color: #0284c7;
+}
+
+input[type="button"], button {
+    background: #0284c7;
+    color: #fff;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 4px;
+    font-size: 14px;
+    cursor: pointer;
+}
+input[type="button"]:hover, button:hover { background: #0369a1; }
+
+td button { padding: 4px 9px; font-size: 12px; margin: 1px; }
+
+button[onclick^="Cancela"], button[onclick^="ExcluiCama"], button[onclick^="ExcluiQuarto"] { background: #dc2626; }
+button[onclick^="Cancela"]:hover, button[onclick^="ExcluiCama"]:hover, button[onclick^="ExcluiQuarto"]:hover { background: #b91c1c; }
+
+button[onclick^="AbrePagamento"], input[value="Pagar"] { background: #16a34a; }
+button[onclick^="AbrePagamento"]:hover, input[value="Pagar"]:hover { background: #15803d; }
+
+input[value="Sair"], input[value="Limpar"] { background: #64748b; margin-left: 8px; }
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    background: #fff;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+    display: block;
+    overflow-x: auto;
+}
+
+th {
+    background: #1e3a5f;
+    color: #fff;
+    text-align: left;
+    padding: 9px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 14px;
+}
+
+tr:nth-child(even) td { background: #f8fafc; }
+tr:hover td { background: #e0f2fe; }
+
+.livre, .alugada {
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 12px;
+}
+.livre   { color: #15803d; }
+.alugada { color: #b91c1c; }
+
+#areaPag {
+    background: #f0fdf4;
+    border: 2px solid #16a34a !important;
+    border-radius: 8px;
+}
+#areaPag form { border: none; background: transparent; padding: 0; }
+
+#areaAdmin {
+    margin-top: 30px;
+    padding: 5px 15px 15px;
+    background: #fff7ed;
+    border: 2px dashed #f97316;
+    border-radius: 8px;
+}
+#areaAdmin form { background: transparent; border: none; }
+
+body.login {
+    max-width: 420px;
+    margin-top: 40px;
+}
+body.login form input[type="text"],
+body.login form input[type="password"] {
+    width: 100%;
+    margin-bottom: 4px;
+}
+body.login form input[type="button"] { margin-top: 6px; width: 100%; }
+
+@media (max-width: 600px) {
+    body { padding: 10px; }
+    form input, form select { width: 100%; margin-bottom: 4px; }
+}
